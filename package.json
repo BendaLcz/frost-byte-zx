@@ -1,0 +1,19 @@
+{
+  "name": "frost-byte-zx",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host",
+    "unpack": "node tools/tap.mjs FrostByte.tap && node tools/unpack.mjs && node tools/finish_unpack.mjs",
+    "screens": "node --experimental-strip-types tools/screens.ts",
+    "extract": "node tools/extract.mjs",
+    "test": "node --experimental-strip-types tests/rooms.test.ts && node --experimental-strip-types tests/sprites.test.ts && node --experimental-strip-types tests/player.test.ts && node --experimental-strip-types tests/enemies.test.ts && node --experimental-strip-types tests/world.test.ts && node --experimental-strip-types tests/loop.test.ts && node --experimental-strip-types tests/title.test.ts && node --experimental-strip-types tests/endscreens.test.ts && node --experimental-strip-types tests/sound.test.ts && node --experimental-strip-types tests/tune.test.ts && node --experimental-strip-types tests/session.test.ts && node --experimental-strip-types tests/screencost.test.ts && node --experimental-strip-types tests/beeper.test.ts && node --experimental-strip-types tests/cost.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  }
+}

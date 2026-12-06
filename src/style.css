@@ -1,0 +1,327 @@
+@font-face {
+  font-family: "ZX Spectrum 48K";
+  src: url("./assets/zx-spectrum-48k.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+:root {
+  --bg-dark: #0b0c10;
+  --text-main: #e8eaf0;
+  --zx-red: #ff0000;
+  --zx-yellow: #ffff00;
+  --zx-green: #00ff00;
+  --zx-cyan: #00ffff;
+  --zx-cyan-dim: #00d7d7;
+  --zx-white-dim: #d7d7d7;
+  --zx-rubber: #4d5866;
+  --zx-rubber-hi: #6d7b8c;
+  --zx-rubber-lo: #282f38;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none;
+  background: radial-gradient(circle at 50% 35%, #171a24 0%, var(--bg-dark) 75%);
+  color: var(--text-main);
+  font-family: "ZX Spectrum 48K", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-synthesis: none; -webkit-font-smoothing: none;
+}
+[hidden] { display: none !important; }
+#app {
+  height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+
+/* Top bar */
+.top-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; line-height: 1; background: #050608; border: 2px solid var(--zx-rubber);
+  box-shadow: inset 0 0 0 2px #000, 4px 4px 0 rgba(0, 0, 0, .85);
+}
+.brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.zx-stripes {
+  display: inline-block; width: 24px; height: 16px;
+  background: linear-gradient(125deg, transparent 0 12%, var(--zx-red) 12% 30%, var(--zx-yellow) 30% 48%, var(--zx-green) 48% 66%, var(--zx-cyan) 66% 84%, transparent 84% 100%);
+}
+.brand-title { color: var(--zx-yellow); text-shadow: 1px 1px 0 #000; font-size: .75rem; }
+.brand-sub { font-size: .5625rem; color: var(--zx-white-dim); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* Rubber chiclet keys */
+.tool-btn {
+  padding: 2px; background: #0a0c10; color: #fff; border: 2px solid #262c36; border-radius: 5px;
+  font: inherit; font-size: .625rem; cursor: pointer;
+}
+.tool-key-face {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%;
+  padding: 6px 10px; line-height: 1; border-radius: 3px; background: var(--zx-rubber);
+  border-top: 1px solid var(--zx-rubber-hi); box-shadow: inset 0 -3px 0 var(--zx-rubber-lo);
+  text-shadow: 1px 1px 0 #000; pointer-events: none;
+}
+.tool-btn:hover .tool-key-face { background: #586575; }
+.tool-btn:active .tool-key-face { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--zx-rubber-lo); }
+.tool-btn.active { border-color: var(--zx-cyan-dim); }
+.tool-btn.active .btn-label { color: var(--zx-yellow); }
+.tool-icon { width: 13px; height: 13px; flex-shrink: 0; }
+.icon-sound-off { display: none; }
+.tool-btn.muted .icon-sound-waves { display: none; }
+.tool-btn.muted .icon-sound-off { display: block; }
+.icon-crt-lines { opacity: .35; }
+.tool-btn.active .icon-crt-lines { opacity: 1; }
+.icon-pause-play { display: none; }
+.tool-btn.active .icon-pause-bars { display: none; }
+.tool-btn.active .icon-pause-play { display: block; }
+
+/* Stage */
+#stage { container-type: size; position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#zx-canvas {
+  width: min(100cqw, 125cqh); height: auto; aspect-ratio: 320 / 256; image-rendering: pixelated; image-rendering: crisp-edges;
+  background: #000; border: 3px solid #262a36; border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .75);
+}
+#zx-canvas.crt { filter: contrast(1.08) saturate(1.2) brightness(1.12) blur(.35px); border-radius: 10px; image-rendering: auto; }
+#crt {
+  position: absolute; pointer-events: none; z-index: 2; --row: 2px; border-radius: 10px;
+  background:
+    linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,.28) 50%) 0 0 / 100% calc(var(--row) * 1px),
+    radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%);
+}
+#paused, #intro-pill {
+  position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); padding: 6px 12px;
+  background: #000; border: 2px solid var(--zx-cyan); box-shadow: 3px 3px 0 rgba(0,0,0,.9);
+  color: var(--zx-yellow); font-size: .75rem; z-index: 3;
+}
+/* The hint on the loading picture: the game's font on a black plate, centred on a point set by script */
+#intro-pill { z-index: 1; bottom: auto; transform: translate(-50%, -50%); padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
+.game-text { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.game-text.crt { filter: contrast(1.08) saturate(1.2) brightness(1.12) blur(.35px); image-rendering: auto; }
+
+/* Map: ULA-style window */
+#map { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgba(0,0,0,.94); border: 2px solid var(--zx-cyan-dim); box-shadow: inset 0 0 0 2px #000; }
+#map-head { display: flex; align-items: center; gap: 8px; padding: 5px 6px; background: #0000d7; border: 1px solid var(--zx-cyan); font-size: .625rem; color: #fff; }
+#map-title { margin-right: auto; }
+.badge { background: var(--zx-yellow); color: #000; padding: 2px 5px; font-size: .625rem; }
+#map-head button { background: #b80000; color: #fff; border: 1px solid #ff5555; border-radius: 3px; font: inherit; font-size: .625rem; height: 24px; min-width: 28px; cursor: pointer; }
+#map-scroll { flex: 1; min-height: 0; position: relative; overflow: hidden; border: 2px solid var(--zx-rubber); background: #000; }
+#map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#map-legend { font-size: .5rem; color: #fff; display: flex; align-items: center; gap: 6px; }
+.lg-guardian { width: 10px; height: 10px; border-radius: 50%; background: #ff2a2a; display: inline-block; }
+
+/* Help bar */
+.help-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 7px 12px;
+  background: #050608; border: 2px solid #262c36; font-size: .5625rem; color: var(--zx-white-dim);
+}
+.help-bar strong { font-weight: 400; color: var(--zx-cyan); }
+.help-bar { line-height: 1.5; }
+.help-bar code { font-family: inherit; background: #181c24; border: 1px solid #363f4e; color: var(--zx-yellow); padding: 2px 4px; margin-right: 2px; }
+
+/* Title menu keys (touch only, see below) */
+#menu-keys { display: flex; gap: 8px; justify-content: center; }
+#menu-keys button { font: inherit; touch-action: none; background: var(--zx-rubber); color: #fff; border: 2px solid #262c36; border-top-color: var(--zx-rubber-hi); border-radius: 5px; box-shadow: inset 0 -3px 0 var(--zx-rubber-lo); min-width: 48px; height: 44px; font-size: .75rem; text-shadow: 1px 1px 0 #000; }
+#menu-keys button.on { background: #5a6878; border-color: var(--zx-cyan-dim); transform: translateY(2px); }
+@media (pointer: fine) { #menu-keys { display: none !important; } }
+
+/* Touch UI: hidden on desktop */
+.touch-controls, .options-btn, .options-close, .options-backdrop, .rotate-overlay { display: none; }
+
+/* Touch keys: blocks of ice in the game's palette. Black faces in a cyan frame with a hard blue pixel shadow, an icicle
+   fringe like the cave ceilings of the title screen, pixel icons and labels in the game's font. Pressed: the key drops into
+   its shadow and turns ZX blue with a yellow label. */
+:root {
+  --px: 3px;
+  /* the icicle fringe of the keys (8x5 pixels, repeated), and its brighter pressed form */
+  --icicles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23d7d7d7' d='M0 0h8v1H0zM0 1h2v1H0zM3 1h3v1H3zM7 1h1v1H7zM1 2h1v1H1zM4 2h2v1H4zM5 3h1v1H5z'/%3E%3Cpath fill='%2300ffff' d='M1 3h1v1H1zM5 4h1v1H5z'/%3E%3C/svg%3E");
+  --icicles-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffffff' d='M0 0h8v1H0zM0 1h2v1H0zM3 1h3v1H3zM7 1h1v1H7zM1 2h1v1H1zM4 2h2v1H4zM5 3h1v1H5z'/%3E%3Cpath fill='%2300ffff' d='M1 3h1v1H1zM5 4h1v1H5z'/%3E%3C/svg%3E");
+}
+.ice-key {
+  position: relative; display: block; padding: 0; pointer-events: auto;
+  touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  background: rgba(0, 0, 0, .82); border: var(--px) solid var(--zx-cyan-dim); border-radius: 0; color: #fff; font: inherit;
+  box-shadow: var(--px) var(--px) 0 #0000d7, calc(var(--px) * 2) calc(var(--px) * 2) 0 #000;
+}
+.ice-key::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: 1; height: calc(var(--px) * 5); pointer-events: none;
+  background: var(--icicles) 0 0 / calc(var(--px) * 8) 100% repeat-x; image-rendering: pixelated;
+}
+.ice-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--px) * 2);
+  width: 100%; height: 100%; padding-top: calc(var(--px) * 4); pointer-events: none;
+}
+.ice-icon { height: 36%; width: auto; max-width: 70%; fill: var(--zx-white-dim); image-rendering: pixelated; }
+/* labels in the game's font (single height, SVG twins of the HTML labels, main.ts) */
+.ice-label, .opt-key-label { display: none; }
+.ice-face .gl, .zx-key-face .gl { display: block; height: 8px; color: var(--zx-cyan); }
+.ice-key.on { background: #0000d7; border-color: var(--zx-cyan); transform: translate(var(--px), var(--px)); box-shadow: none; }
+.ice-key.on::before { background-image: var(--icicles-on); }
+.ice-key.on .ice-icon { fill: var(--zx-yellow); }
+.ice-key.on .gl { color: var(--zx-yellow); }
+/* FIRE in the game's red */
+.fire-key { border-color: #d70000; }
+.fire-key .gl { color: #ff0000; }
+.fire-key.on { background: #7a0000; border-color: #ff0000; }
+
+/* Left thumb: the walk pad (one touch area; its halves are the two keys) */
+.dpad { position: relative; display: flex; gap: calc(var(--px) * 5); width: var(--stick-size); height: calc(var(--stick-size) * .78); pointer-events: auto; touch-action: none; }
+.dpad::before { content: ""; position: absolute; inset: -14% -10%; } /* a forgiving hit area around the keys */
+.walk-key { flex: 1 1 0; height: 100%; pointer-events: none; }
+.walk-key .ice-icon { height: 30%; }
+/* Right thumb, mirroring the walk pad: FIRE and JUMP as two equal tall keys (JUMP on the outside), the less used USE above
+   them as a small key, centred so either key's thumb reaches it */
+.key-cluster { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 5); width: var(--stick-size); pointer-events: none; }
+.small-keys { display: flex; }
+.small-key { width: calc((var(--stick-size) - var(--px) * 5) / 2); height: calc(var(--stick-size) * .36); }
+.small-key .ice-icon { height: 40%; }
+.big-keys { display: flex; gap: calc(var(--px) * 5); width: var(--stick-size); height: calc(var(--stick-size) * .78); }
+.big-key { flex: 1 1 0; height: 100%; }
+.big-key .ice-icon { height: 30%; }
+
+/* Title, demo and end screens: the keys that do nothing there are faded, FIRE (start) stands out */
+.walk-key, #touch-item, #touch-jump { transition: opacity .2s; }
+.menu-mode .walk-key, .menu-mode #touch-item, .menu-mode #touch-jump { opacity: .4; }
+
+.label-mobile { display: none; }
+.gl { display: none; height: 16px; width: calc(var(--w) * 1px); fill: currentColor; flex-shrink: 0; }
+.brand-paused { display: none; }
+
+/* CRT also on the touch keys, MENU and the options panel: the picture's filter and its scanlines at the same pitch */
+body.crt .touch-controls, body.crt .options-btn, body.crt.options-open .top-bar { filter: contrast(1.08) saturate(1.2) brightness(1.12) blur(.35px); }
+body.crt .ice-key::after, body.crt .options-btn::after, body.crt.options-open .top-bar::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,.28) 50%) 0 0 / 100% var(--crt-row, 3px);
+}
+
+/* MENU: a small key of ice like the touch keys */
+.options-btn {
+  position: fixed; top: calc(8px + var(--safe-t, env(safe-area-inset-top, 0px))); right: calc(10px + var(--safe-r, env(safe-area-inset-right, 0px)));
+  z-index: 20; width: 54px; height: 42px; padding: 0; border-radius: 0; background: rgba(0, 0, 0, .82);
+  border: 2px solid var(--zx-cyan-dim); box-shadow: 2px 2px 0 #0000d7, 4px 4px 0 #000; color: #fff; font: inherit;
+}
+.zx-key-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.options-btn:active { transform: translate(2px, 2px); box-shadow: none; background: #0000d7; }
+.opt-bars-svg { width: 14px; height: 11px; }
+
+@media (pointer: coarse) {
+  :root {
+    --safe-l: max(env(safe-area-inset-left, 0px), var(--fs-pad-l, 0px));
+    --safe-r: max(env(safe-area-inset-right, 0px), var(--fs-pad-r, 0px));
+    --safe-x: max(var(--safe-l), var(--safe-r)); /* the same on both sides, so a notch cannot push the picture off-centre */
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    /* control sizes (the stage needs them too, to leave room for them) */
+    --pad-size: clamp(80px, min(28dvh, 26vw), 128px);
+    --stick-size: clamp(100px, min(38dvh, 27vw), 165px);
+    --ctl-margin: 2vw;
+    /* width one side's controls need: the walk pad and the JUMP key are equally wide */
+    --side-reserve: calc(var(--stick-size) + var(--px) * 2 + var(--ctl-margin)); /* + the keys' pixel shadow */
+  }
+  html, body { background: #000; overscroll-behavior: none; -webkit-touch-callout: none; }
+  body { position: fixed; inset: 0; }
+  #app { display: block; padding: 0; height: 100%; }
+  .help-bar, .brand-sub, #btn-pause, #paused, .label-desktop { display: none !important; }
+  .label-mobile { display: inline; }
+
+  /* The picture fills the safe viewport at 4:3; the 32px border of the 320x256 canvas is cropped away. */
+  #stage {
+    /* The picture is scaled to leave a black "border" at the sides for the controls, but never below 78% of the
+       height-limited size, so on narrow screens the controls may overlap its edges a little. */
+    --avail-w: calc(100vw - 2 * var(--safe-x));
+    --avail-h: calc(100dvh - var(--safe-t) - var(--safe-b));
+    --s: min(
+      calc(var(--avail-w) / 256),
+      calc(var(--avail-h) / var(--rows, 192)),
+      max(calc((var(--avail-w) - 2 * var(--side-reserve)) / 256), calc(var(--avail-h) / var(--rows, 192) * .78))
+    );
+    position: fixed; top: var(--safe-t); right: var(--safe-x); bottom: var(--safe-b); left: var(--safe-x);
+    display: block; z-index: 1; overflow: hidden; container-type: normal;
+  }
+  #zx-canvas {
+    position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 320); height: calc(var(--s) * 256);
+    transform: translate(-50%, -50%); clip-path: inset(calc(var(--s) * 32)); border: 0; border-radius: 0; box-shadow: none;
+    max-width: none; max-height: none;
+  }
+  /* On the loading picture 16 rows of the bottom border stay visible (the picture shrinks a little) to carry the hint */
+  body.intro #stage { --rows: 208; }
+  body.intro #zx-canvas { clip-path: inset(calc(var(--s) * 32) calc(var(--s) * 32) calc(var(--s) * 16)); transform: translate(-50%, calc(-50% - var(--s) * 8)); }
+
+  .touch-controls {
+    display: flex; position: fixed; inset: 0; z-index: 10; pointer-events: none; align-items: flex-end; justify-content: space-between;
+    /* both clusters inset by the larger side inset like the picture (#stage), so they keep the same distance from it */
+    padding: 0 calc(var(--ctl-margin) + var(--safe-x)) calc(4dvh + var(--safe-b)) calc(var(--ctl-margin) + var(--safe-x));
+  }
+  .touch-controls.pads-hidden .dpad, .touch-controls.pads-hidden .key-cluster { display: none; }
+  body.options-open .touch-controls { display: none !important; }
+  .options-btn { display: block; }
+
+  /* Title menu keys sit at the bottom right, clear of the picture's text */
+  #menu-keys {
+    position: fixed; z-index: 10; right: calc(4vw + var(--safe-r)); bottom: calc(4dvh + var(--safe-b));
+    display: grid; grid-template-columns: repeat(2, 52px); gap: 6px;
+  }
+  #menu-keys button { min-width: 0; height: 38px; }
+  #menu-keys button.go { grid-column: span 2; font-size: .625rem; }
+
+  /* Options: the top bar becomes the pause window, in the game's style: a block of ice like the touch keys, the title and
+     the items in the game's own font like the title screen (cyan = off, yellow = on, white = an action; pressed = inverted) */
+  .options-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); }
+  body.options-open .options-backdrop { display: block; }
+  .top-bar { display: none; }
+  body.options-open .top-bar {
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 6px;
+    position: fixed; z-index: 50; top: calc(50% + (var(--safe-t) - var(--safe-b)) / 2); left: 50%; transform: translate(-50%, -50%); /* centred on the picture */
+    width: min(84vw, 236px); max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b)); overflow-y: auto; touch-action: pan-y;
+    padding: calc(var(--px) * 6) 12px 12px; background: #000; border: var(--px) solid var(--zx-cyan-dim); border-radius: 0;
+    box-shadow: var(--px) var(--px) 0 #0000d7, calc(var(--px) * 2) calc(var(--px) * 2) 0 #000;
+  }
+  body.options-open .top-bar::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--px) * 5); pointer-events: none;
+    background: var(--icicles) 0 0 / calc(var(--px) * 8) 100% repeat-x; image-rendering: pixelated;
+  }
+  /* labels: the HTML text is replaced by its twin in the game's font (main.ts) */
+  body.options-open .top-bar :is(.btn-label, .brand-title, .brand-paused, .zx-stripes, .tool-icon) { display: none; }
+  body.options-open .top-bar .gl { display: block; }
+  body.options-open .top-bar .brand {
+    position: relative; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 22px; flex-wrap: nowrap;
+  }
+  body.options-open .top-bar .brand::after { /* the snow under the title, as under FROST BYTE on the title screen */
+    content: ''; position: absolute; left: 10%; right: 10%; bottom: 6px; height: 10px;
+    background: var(--icicles) 0 0 / 16px 100% repeat-x; image-rendering: pixelated;
+  }
+  body.options-open .brand-title + .gl { color: var(--zx-yellow); height: 32px; width: calc(var(--w) * 2px); }
+  body.options-open .brand-paused + .gl { color: #fff; }
+  /* SOUND and CRT share a row; FULLSCREEN and EXIT TO TITLE get a row each */
+  .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #btn-full, #btn-exit, #btn-quit { grid-column: 1 / -1; }
+  body.options-open .top-bar .tool-btn, .options-close {
+    --ink: var(--zx-cyan); --frame: #0000d7; display: block; padding: 0; background: #000; border: 2px solid var(--frame); border-radius: 0;
+    box-shadow: none; font: inherit; cursor: pointer;
+  }
+  body.options-open .top-bar .tool-btn.active { --ink: var(--zx-yellow); border-color: var(--frame); }
+  body.options-open .top-bar .exit-btn { --ink: #fff; --frame: #d7d7d7; }
+  body.options-open .top-bar #btn-quit { --ink: #ff4040; --frame: #d70000; }
+  .options-close { --ink: #00ff00; --frame: #00a800; margin-top: 6px; }
+  body.options-open .top-bar .tool-key-face, .options-close .close-key-face {
+    display: flex; align-items: center; justify-content: center; padding: 8px 6px; border: 0; border-radius: 0; background: transparent;
+    box-shadow: none; color: var(--ink); transform: none;
+  }
+  body.options-open .top-bar .tool-btn:hover .tool-key-face { background: transparent; } /* no sticky hover after a tap */
+  body.options-open .top-bar .tool-btn:active .tool-key-face, .options-close:active .close-key-face { background: var(--ink); color: #000; }
+  #map { z-index: 30; }
+  body.options-open #map { display: none; }
+  body.map-open .options-btn { display: none; }
+}
+
+/* Landscape only: held upright on a touch device, a prompt covers the game */
+@media (pointer: coarse) and (orientation: portrait) {
+  .rotate-overlay { display: flex; position: fixed; inset: 0; z-index: 90; align-items: center; justify-content: center; padding: 24px; background: #000; }
+  .rotate-card {
+    display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 280px; padding: 20px 18px; background: #000;
+    border: 2px solid var(--zx-cyan); box-shadow: inset 0 0 0 2px #000; text-align: center;
+  }
+  .rotate-icon-svg { width: 60px; height: 40px; image-rendering: pixelated; }
+  .rotate-title { margin: 0; color: var(--zx-yellow); font-size: .75rem; line-height: 1.4; }
+  .rotate-sub { margin: 0; color: var(--zx-white-dim); font-size: .5625rem; line-height: 1.6; }
+  .rotate-btn .tool-key-face { justify-content: center; padding: 10px 14px 12px; background: #0000c8; border-top-color: var(--zx-cyan); box-shadow: inset 0 -3px 0 #000068; }
+}
