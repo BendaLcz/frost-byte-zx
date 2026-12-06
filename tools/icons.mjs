@@ -1,4 +1,4 @@
-// Draws the PWA icons (public/icons) the way the sibling remakes do: a 136x136 piece of the game's own scenery, scaled up.
+// Draws the PWA icons (public/icons) the way the sibling remakes do: a 128x128 piece of the game's own scenery, scaled up.
 // The frost levels' cave (rock ceiling, walls and floor, snow) frames the caged yellow creature from room 0; the maskable icon is the
 // same picture (the cage sits well inside the safe circle).
 // node --experimental-strip-types tools/icons.mjs [outDir]   (default public/icons)
@@ -101,20 +101,47 @@ const FILL = [
 ];
 for (const [x, y] of FILL) canvas[y * G + x] = [205, 205, 205];
 
-// scale up (nearest for 512 = 4x, box average for the smaller sizes)
-function scaled(size) {
-  const px = new Uint8Array(size * size * 3), k = G / size;
+// four patches in the picture's outer corners are too solid next to the rest of the rock: add dark specks (about one in four, fixed pattern)
+for (const [cx, cy] of [[3, 4], [119, 4], [6, 121], [119, 122]]) {
+  for (let y = cy - 7; y <= cy + 7; y++) for (let x = cx - 7; x <= cx + 7; x++) {
+    if (x < 0 || y < 0 || x >= G || y >= G || (x - cx) ** 2 + (y - cy) ** 2 > 49 || !isGrey(canvas[y * G + x])) continue;
+    let h = Math.imul(x + 977, 374761393) ^ Math.imul(y + 331, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    if (((h ^ (h >>> 16)) >>> 0) % 100 < 24) canvas[y * G + x] = [0, 0, 0];
+  }
+}
+
+// All icons (the maskable one needs it most: launchers crop and round it harder than a plain icon, which ate the thin outer rock): the picture is drawn at 3x (75%) in
+// the middle and the rock frame is continued outwards to the edge with the same kind of stipple (grey with about one dark speck in four).
+function maskable() {
+  const scale = 3, size = 512, px = new Uint8Array(size * size * 3), off = (size - G * scale) >> 1;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let sy = Math.floor(y * k); sy < Math.max(Math.floor(y * k) + 1, Math.ceil((y + 1) * k)); sy++)
-      for (let sx = Math.floor(x * k); sx < Math.max(Math.floor(x * k) + 1, Math.ceil((x + 1) * k)); sx++) {
-        const c = canvas[Math.min(G - 1, sy) * G + Math.min(G - 1, sx)]; r += c[0]; g += c[1]; b += c[2]; n++;
-      }
-    px.set([r / n, g / n, b / n], (y * size + x) * 3);
+    const ux = Math.floor((x - off) / scale), uy = Math.floor((y - off) / scale);
+    let c;
+    if (ux >= 0 && uy >= 0 && ux < G && uy < G) c = canvas[uy * G + ux];
+    else {
+      let h = Math.imul(ux, 374761393) ^ Math.imul(uy, 668265263);
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      c = ((h ^ (h >>> 16)) >>> 0) % 100 < 26 ? [0, 0, 0] : [205, 205, 205];
+    }
+    px.set(c, (y * size + x) * 3);
   }
   return px;
 }
 const dir = process.argv[2] ?? "public/icons";
 mkdirSync(dir, { recursive: true });
-for (const [name, size] of [["icon-512", 512], ["icon-192", 192], ["apple-touch-icon", 180], ["icon-maskable-512", 512]]) writePng(`${dir}/${name}.png`, size, size, scaled(size));
+function downscale(src, from, to) { // box average
+  const px = new Uint8Array(to * to * 3), k = from / to;
+  for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let sy = Math.floor(y * k); sy < Math.ceil((y + 1) * k); sy++) for (let sx = Math.floor(x * k); sx < Math.ceil((x + 1) * k); sx++) { const i = (sy * from + sx) * 3; r += src[i]; g += src[i + 1]; b += src[i + 2]; n++; }
+    px.set([r / n, g / n, b / n], (y * to + x) * 3);
+  }
+  return px;
+}
+const big = maskable();
+writePng(`${dir}/icon-512.png`, 512, 512, big);
+writePng(`${dir}/icon-maskable-512.png`, 512, 512, big);
+writePng(`${dir}/icon-192.png`, 192, 192, downscale(big, 512, 192));
+writePng(`${dir}/apple-touch-icon.png`, 180, 180, downscale(big, 512, 180));
 console.log("icons written to", dir);
